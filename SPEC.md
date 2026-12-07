@@ -31,9 +31,9 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
 
 ## 概要
 
-**17-ainews** は、海外の主要ニュースソース（RSS）からAI・政治・金融の記事を自動収集し、Google Gemini API を使って日本語サマリーを生成する、完全自動化ニュース集約システムです。
+**17-ainews** は、海外の主要ニュースソース（RSS）からAI・テクノロジー・政治・金融の記事を自動収集し、Google Gemini API を使って日本語サマリーを生成する、完全自動化ニュース集約システムです。
 
-- 出力形式: GitHub Pages でホスティングされる静的 HTML（3カテゴリ）
+- 出力形式: GitHub Pages でホスティングされる静的 HTML（4カテゴリ）
 - 更新頻度: 4時間ごと（GitHub Actions による自動実行）
 - 対象言語: 日本語
 
@@ -55,6 +55,7 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
 ├── index.html              # ポータルページ
 ├── ai.html                 # AIニュースページ
 ├── politics.html           # 政治ニュースページ
+├── technology.html         # テクノロジーニュースページ（2026-12-07 追加）
 ├── financial.html          # 金融ニュースページ
 ├── style.css               # 共通スタイル
 ├── CNAME                   # GitHub Pages カスタムドメイン設定
@@ -77,6 +78,17 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
 | MIT Technology Review | AI トピック |
 | The Guardian | Technology AI |
 | AI News (artificialintelligence-news.com) | - |
+
+### テクノロジーニュース（5フィード、2026-12-07 追加）
+AI の話題は AI ニュースと重なるため、AI 以外の技術（ガジェット・製品、半導体、宇宙、セキュリティ、通信、ソフトウェア、テック企業の動向など）を中心にするよう Gemini に指示している。
+
+| ソース | URL |
+|---|---|
+| Ars Technica | https://feeds.arstechnica.com/arstechnica/index |
+| Engadget | https://www.engadget.com/rss.xml |
+| Wired | https://www.wired.com/feed/rss |
+| BBC Technology | https://feeds.bbci.co.uk/news/technology/rss.xml |
+| The Guardian Technology | https://www.theguardian.com/uk/technology/rss |
 
 ### 政治ニュース（5フィード）
 | ソース |
@@ -111,7 +123,7 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
    タイトル・サマリー・URL・公開日時を抽出
    ↓
 3. カテゴリ別集約
-   ai / politics / financial を独立して処理
+   ai / technology / politics / financial を独立して処理（1つが失敗しても他は続ける）
    各カテゴリ約30件の記事
    ↓
 4. AI処理（Gemini 2.5 Flash）
@@ -152,7 +164,9 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
 
 - モデル: `gemini-2.5-flash`
 - 入力: カテゴリ別の記事リスト（タイトル・サマリー・URL・日時）
-- 出力: JSON配列（20件のニュース + サマリーオブジェクト）
+- 出力: JSON配列（20件のニュース + サマリーオブジェクト）。`response_mime_type="application/json"` で JSON 出力を指定する
+- 再試行: 503 / 429 / 500 / 502 / 504 と JSON の読み取り失敗は、15 秒・45 秒待って最大 3 回まで実行する
+- カテゴリの失敗: そのカテゴリだけ飛ばし（HTML は前回のまま）、ほかのカテゴリは続ける。**全カテゴリ失敗のときだけ終了コード 1**（1つでも成功すれば GitHub Actions はコミットして公開する）。失敗したカテゴリは Actions の結果に警告（`::warning::`）として表示する
 - 各ニュース項目のフィールド: `number`, `title`, `points[]`（2〜3項目）, `url`, `published`
 
 ---
@@ -173,7 +187,7 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
    - ソース行: 公開時刻・サイト名・元記事リンク
 
 ### index.html（ポータル）
-3カテゴリへのリンクカードを表示するトップページ。
+4カテゴリ（AI・テクノロジー・政治・金融）へのリンクカードを表示するトップページ。
 
 ---
 
@@ -187,6 +201,7 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
 | スケジュール | `0 */4 * * *`（UTC: 0,4,8,12,16,20時） |
 | 実行環境 | Ubuntu latest, Python 3.11 |
 | ステップ | checkout → Python設定 → 依存インストール → スクリプト実行 → 変更があれば自動コミット＆プッシュ |
+| コミット対象 | `ai.html technology.html politics.html financial.html`（**カテゴリを追加したら、ここにも HTML を追加する**） |
 | シークレット | `GEMINI_API_KEY`（GitHub Secrets で管理） |
 
 ---
@@ -231,6 +246,7 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
 | 2026-03-26 | 金融カテゴリを追加（3カテゴリ体制）|
 | 2026-05-10 | 最後に成功した3カテゴリ更新 |
 | 2026-05-14〜16 | Gemini API 503 エラーが続き更新失敗中 |
+| 2026-12-07 | tebuntu `~/projects/33_AI_news` に移行、tepi5 の cron を停止。テクノロジーカテゴリを追加（4カテゴリ体制）。Gemini の再試行・JSON 出力指定・カテゴリごとの失敗の切り分けを追加 |
 
 ---
 
@@ -238,6 +254,6 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
 
 | 問題 | 詳細 |
 |---|---|
-| Gemini API 503 エラー | 高負荷時に断続的に発生（2026-05-14〜16で連続失敗）|
+| Gemini API 503 エラー | 高負荷時に断続的に発生。2026-12 時点で Actions の約 4 分の 1 が失敗していたため、2026-12-07 に再試行とカテゴリごとの切り分けを追加 |
 | API切り替えの経緯 | 当初 Anthropic Claude を使用していたがクレジット不足でGeminiへ移行 |
 | anthropic ライブラリ残存 | requirements.txt に残っているが現在未使用 |

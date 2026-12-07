@@ -36,6 +36,36 @@
     "category": "ai"
   },
   {
+    "url": "https://feeds.arstechnica.com/arstechnica/index",
+    "name": "Ars Technica",
+    "max_items": 5,
+    "category": "technology"
+  },
+  {
+    "url": "https://www.engadget.com/rss.xml",
+    "name": "Engadget",
+    "max_items": 5,
+    "category": "technology"
+  },
+  {
+    "url": "https://www.wired.com/feed/rss",
+    "name": "Wired",
+    "max_items": 5,
+    "category": "technology"
+  },
+  {
+    "url": "https://feeds.bbci.co.uk/news/technology/rss.xml",
+    "name": "BBC Technology",
+    "max_items": 5,
+    "category": "technology"
+  },
+  {
+    "url": "https://www.theguardian.com/uk/technology/rss",
+    "name": "The Guardian Technology",
+    "max_items": 5,
+    "category": "technology"
+  },
+  {
     "url": "https://www.theguardian.com/politics/rss",
     "name": "The Guardian Politics",
     "max_items": 5,

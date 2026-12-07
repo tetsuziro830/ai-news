@@ -1,7 +1,12 @@
 import os
+import sys
 import json
+import time
+import traceback
 import feedparser
 from google import genai
+from google.genai import errors as genai_errors
+from google.genai import types as genai_types
 from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from urllib.parse import urlparse
@@ -25,7 +30,19 @@ SITE_NAMES = {
     "www.france24.com": "France 24",
     "economictimes.indiatimes.com": "The Economic Times",
     "www.aljazeera.com": "Al Jazeera",
+    "arstechnica.com": "Ars Technica",
+    "www.engadget.com": "Engadget",
+    "www.wired.com": "Wired",
+    "www.bbc.com": "BBC",
+    "www.bbc.co.uk": "BBC",
 }
+
+GEMINI_MODEL = "gemini-2.5-flash"
+
+# Gemini の一時的な失敗（混雑・レート制限・JSON の崩れ）は、待ってからやり直す
+MAX_ATTEMPTS = 3
+RETRY_WAIT_SECONDS = [15, 45]  # 1回目→2回目、2回目→3回目の待ち時間
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 
 CATEGORY_CONFIG = {
     "ai": {
@@ -33,6 +50,12 @@ CATEGORY_CONFIG = {
         "title": "今日のAIニュース",
         "html_file": "ai.html",
         "prompt_intro": "以下の英語記事リストを参考に、{today}の「今日のAIニュース」を日本語で20本作成してください。",
+    },
+    "technology": {
+        "role": "テクノロジーニュースの専門ライター",
+        "title": "今日のテクノロジーニュース",
+        "html_file": "technology.html",
+        "prompt_intro": "以下の英語記事リストを参考に、{today}の「今日のテクノロジーニュース」を日本語で20本作成してください。AIの話題は別ページで扱うため、AI以外の技術（ガジェット・製品、半導体、宇宙、セキュリティ、通信、ソフトウェア、テック企業の動向など）を中心にしてください。",
     },
     "politics": {
         "role": "政治ニュースの専門ライター",
@@ -175,20 +198,43 @@ def generate_news_with_gemini(articles, category="ai"):
         f"]"
     )
 
-    print(f"  Gemini APIに問い合わせ中... (category={category})")
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt
-    )
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        print(f"  Gemini APIに問い合わせ中... (category={category}, {attempt}/{MAX_ATTEMPTS}回目)")
+        try:
+            response = client.models.generate_content(
+                model=GEMINI_MODEL,
+                contents=prompt,
+                # JSON で出力させる（形式の崩れを減らす）
+                config=genai_types.GenerateContentConfig(response_mime_type="application/json"),
+            )
+            return parse_gemini_json(response.text)
+        except genai_errors.APIError as e:
+            if e.code not in RETRYABLE_STATUS:
+                raise
+            reason = f"APIエラー {e.code}"
+        except (json.JSONDecodeError, ValueError) as e:
+            reason = f"JSONを読み取れない（{e}）"
 
-    raw = response.text.strip()
+        if attempt == MAX_ATTEMPTS:
+            raise RuntimeError(f"Gemini の生成に {MAX_ATTEMPTS} 回失敗しました（最後の理由: {reason}）")
+        wait = RETRY_WAIT_SECONDS[attempt - 1]
+        print(f"  [WARN] {reason}。{wait}秒待ってやり直します")
+        time.sleep(wait)
+
+
+def parse_gemini_json(text):
+    """Gemini の出力を JSON のリストとして読む。``` で囲まれていても読めるようにする"""
+    if not text:
+        raise ValueError("出力が空です")
+    raw = text.strip()
     if "```" in raw:
         raw = raw.split("```")[1]
         if raw.startswith("json"):
             raw = raw[4:]
-    raw = raw.strip()
-
-    return json.loads(raw)
+    data = json.loads(raw.strip())
+    if not isinstance(data, list):
+        raise ValueError("出力がリストではありません")
+    return data
 
 
 def build_html(news_items, summary_lines, date_str, fetched_at, category="ai"):
@@ -286,7 +332,7 @@ def process_category(category, now):
     articles = fetch_articles(category=category)
     if not articles:
         print(f"[ERROR] {category} の記事を取得できませんでした。")
-        return
+        return False
 
     print(f"  合計 {len(articles)} 件の記事を取得")
     print("Gemini APIでニュース生成中...")
@@ -309,6 +355,7 @@ def process_category(category, now):
         f.write(txt_content)
 
     print(f"完了: {html_file} / source_texts/{txt_filename} を更新しました")
+    return True
 
 
 def main():
@@ -317,10 +364,29 @@ def main():
     fetched_at = now.strftime("%Y-%m-%d %H:%M:%S")
     print(f"[{fetched_at}] ニュース更新開始")
 
+    # 1つのカテゴリが失敗しても、ほかのカテゴリは続ける（失敗したカテゴリの HTML は前回のまま）
+    failed = []
     for category in CATEGORY_CONFIG.keys():
-        process_category(category, now)
+        try:
+            ok = process_category(category, now)
+        except Exception as e:
+            print(f"[ERROR] {category} の処理に失敗しました: {type(e).__name__}: {e}")
+            traceback.print_exc()
+            ok = False
+        if not ok:
+            failed.append(category)
 
-    print(f"\n[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] 全カテゴリ完了")
+    succeeded = len(CATEGORY_CONFIG) - len(failed)
+    finished = datetime.now(JST).strftime('%Y-%m-%d %H:%M:%S')
+    print(f"\n[{finished}] 完了: 成功 {succeeded} / 失敗 {len(failed)}" + (f"（{', '.join(failed)}）" if failed else ""))
+
+    if failed and os.environ.get("GITHUB_ACTIONS") == "true":
+        # GitHub Actions の実行結果に警告として表示する
+        print(f"::warning::失敗したカテゴリ: {', '.join(failed)}（前回の内容のまま）")
+
+    # 全カテゴリ失敗のときだけ異常終了にする（1つでも成功すれば、その分を公開する）
+    if succeeded == 0:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
