@@ -1,32 +1,73 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* 配色（ダーク / ライト）。theme.js が <html data-theme="..."> を切り替える。
+   data-theme がない場合（theme.js を読み込んでいない古いページ）はダークで表示する */
+:root {
+  color-scheme: dark;
+  --bg: #0d1117;
+  --surface: #161b22;
+  --border: #30363d;
+  --text: #e6edf3;
+  --heading: #f0f6fc;
+  --muted: #8b949e;
+  --subtle: #6e7681;
+  --faint: #484f58;
+  --link: #58a6ff;
+  --accent: #bc8cff;
+  --title-from: #58a6ff;
+  --title-to: #bc8cff;
+  --card-shadow: none;
+  --button-bg: rgba(22, 27, 34, 0.9);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --border: #d0d7de;
+  --text: #1f2328;
+  --heading: #1f2328;
+  --muted: #59636e;
+  --subtle: #6e7781;
+  --faint: #6e7781;
+  --link: #0969da;
+  --accent: #8250df;
+  --title-from: #0969da;
+  --title-to: #8250df;
+  --card-shadow: 0 1px 3px rgba(31, 35, 40, 0.06);
+  --button-bg: rgba(255, 255, 255, 0.95);
+}
+
 body {
-  background: #0d1117;
-  color: #e6edf3;
+  background: var(--bg);
+  color: var(--text);
   font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   line-height: 1.7;
   padding: 2rem 1rem;
+  transition: background 0.2s, color 0.2s;
 }
 header { text-align: center; margin-bottom: 3rem; }
 header h1 {
   font-size: 2rem;
   font-weight: 700;
-  background: linear-gradient(135deg, #58a6ff, #bc8cff);
+  background: linear-gradient(135deg, var(--title-from), var(--title-to));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
   margin-bottom: 0.5rem;
 }
-header p.date { color: #8b949e; font-size: 0.95rem; }
+header p.date { color: var(--muted); font-size: 0.95rem; }
 .container { max-width: 860px; margin: 0 auto; }
 .news-grid { display: grid; gap: 1.2rem; }
 .card {
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.4rem 1.6rem;
+  box-shadow: var(--card-shadow);
   transition: border-color 0.2s, transform 0.2s;
 }
-.card:hover { border-color: #58a6ff; transform: translateY(-2px); }
+.card:hover { border-color: var(--link); transform: translateY(-2px); }
 .card-header { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.6rem; }
 .badge {
   background: linear-gradient(135deg, #1f6feb, #388bfd);
@@ -37,34 +78,40 @@ header p.date { color: #8b949e; font-size: 0.95rem; }
   border-radius: 20px;
   white-space: nowrap;
 }
-.card h2 { font-size: 1.05rem; font-weight: 600; color: #f0f6fc; }
-.card p { color: #8b949e; font-size: 0.92rem; margin-top: 0.3rem; }
+.card h2 { font-size: 1.05rem; font-weight: 600; color: var(--heading); }
+.card p { color: var(--muted); font-size: 0.92rem; margin-top: 0.3rem; }
 .card p + p { margin-top: 0.2rem; }
 .card a.source {
   display: inline-block;
   margin-top: 0.5rem;
-  color: #58a6ff;
+  color: var(--link);
   font-size: 0.8rem;
   text-decoration: none;
 }
 .card a.source:hover { text-decoration: underline; }
 .summary-section {
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-left: 4px solid #bc8cff;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
   border-radius: 12px;
   padding: 1.4rem 1.6rem;
   margin-bottom: 2rem;
+  box-shadow: var(--card-shadow);
 }
-.summary-section h3 { font-size: 1.1rem; color: #bc8cff; margin-bottom: 0.8rem; }
-.summary-section p { color: #8b949e; font-size: 0.93rem; margin-bottom: 0.4rem; }
-footer { text-align: center; margin-top: 3rem; color: #484f58; font-size: 0.8rem; }
+.summary-section h3 { font-size: 1.1rem; color: var(--accent); margin-bottom: 0.8rem; }
+.summary-section p { color: var(--muted); font-size: 0.93rem; margin-bottom: 0.4rem; }
+footer { text-align: center; margin-top: 3rem; color: var(--faint); font-size: 0.8rem; }
 
 .updated-at {
-  color: #6e7681;
+  color: var(--subtle);
   font-size: 0.85rem;
   margin-top: 0.2rem;
 }
+
+/* カードの出典行（以前は各ページの <style> に書いていた） */
+.source-row { display: flex; align-items: center; gap: 0.8rem; margin-top: 0.5rem; }
+.pub-time { color: var(--subtle); font-size: 0.78rem; white-space: nowrap; }
+.site-name { color: var(--subtle); font-size: 0.78rem; white-space: nowrap; }
 
 .category-grid {
   display: grid;
@@ -75,14 +122,15 @@ footer { text-align: center; margin-top: 3rem; color: #484f58; font-size: 0.8rem
 .category-card {
   display: block;
   text-decoration: none;
-  background: #161b22;
-  border: 1px solid #30363d;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.8rem 1.6rem;
+  box-shadow: var(--card-shadow);
   transition: border-color 0.2s, transform 0.2s;
 }
 .category-card:hover {
-  border-color: #58a6ff;
+  border-color: var(--link);
   transform: translateY(-2px);
 }
 .category-badge {
@@ -98,15 +146,63 @@ footer { text-align: center; margin-top: 3rem; color: #484f58; font-size: 0.8rem
 .category-title {
   font-size: 1.15rem;
   font-weight: 600;
-  color: #f0f6fc;
+  color: var(--heading);
   margin-bottom: 0.6rem;
 }
 .category-desc {
-  color: #8b949e;
+  color: var(--muted);
   font-size: 0.92rem;
   margin-bottom: 0.6rem;
 }
 .category-meta {
-  color: #484f58;
+  color: var(--faint);
   font-size: 0.78rem;
+}
+
+/* 各カテゴリのページから、ポータル（index.html）へ戻るリンク */
+.top-nav { margin-bottom: 1rem; }
+.top-nav a {
+  color: var(--link);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.top-nav a:hover { text-decoration: underline; }
+
+/* 右上：ダーク / ライトの切り替え、右下：ページの先頭へ（theme.js が追加する） */
+.theme-toggle,
+.to-top {
+  position: fixed;
+  right: 1rem;
+  z-index: 10;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--button-bg);
+  color: var(--text);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  transition: border-color 0.2s, opacity 0.2s, transform 0.2s;
+}
+.theme-toggle:hover,
+.to-top:hover { border-color: var(--link); }
+.theme-toggle:focus-visible,
+.to-top:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.theme-toggle { top: 1rem; }
+.to-top {
+  bottom: 1.2rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+.to-top.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body, .card, .category-card, .theme-toggle, .to-top { transition: none; }
 }

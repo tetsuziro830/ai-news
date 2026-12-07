@@ -57,7 +57,8 @@ env -u GOOGLE_API_KEY venv/bin/python update_news.py > logs/run_$(date +%Y%m%d_%
 ├── politics.html           # 政治ニュースページ
 ├── technology.html         # テクノロジーニュースページ（2026-12-07 追加）
 ├── financial.html          # 金融ニュースページ
-├── style.css               # 共通スタイル
+├── style.css               # 共通スタイル（ダーク/ライトの配色を含む）
+├── theme.js                # ダーク/ライト切り替え・ページ先頭へボタン（全ページ共通）
 ├── CNAME                   # GitHub Pages カスタムドメイン設定
 ├── cron_log.txt            # tepi5 時代の実行ログ（git 管理。今後は更新しない）
 ├── source_texts/           # テキストバックアップ（git の対象外。tepi5 から 218 件をコピー）
@@ -174,11 +175,16 @@ AI の話題は AI ニュースと重なるため、AI 以外の技術（ガジ�
 ## HTML構造
 
 ### 共通
-- ダークテーマ（GitHub風: 背景 `#0d1117`、テキスト `#e6edf3`）
+- **ダーク / ライトの切り替え**（2026-12-07 追加）
+  - 色は `style.css` の CSS 変数で定義（`:root` がダーク、`:root[data-theme="light"]` がライト）。ダークは GitHub 風（背景 `#0d1117`）、ライトは背景 `#f6f8fa`・カード白
+  - `theme.js`（全ページ共通、`<head>` で読み込み）が `<html data-theme>` を設定する。最初は端末の設定（prefers-color-scheme）に合わせ、右上のボタン（☀️/🌙）で選ぶと localStorage（キー `news-theme`）に保存する
+  - `theme.js` を読み込んでいないページはダークで表示される
+- **ページの先頭へ戻るボタン**：400px 以上スクロールすると右下に「↑」を表示（`theme.js` が追加）
 - レスポンシブグリッドレイアウト（最大幅 860px）
 - 日本語設定（`lang="ja"`、UTF-8）
 
 ### 各カテゴリページの構成
+0. **トップへ戻るリンク**: 左上の「← トップへ」で index.html に戻る
 1. **ヘッダー**: タイトル・日付（YYYY年MM月DD日（曜））・最終更新時刻
 2. **サマリーセクション（まとめ）**: 3〜5段落の総括（2026-11-22 にグリッド下からヘッダー直下へ移動）
 3. **ニュースグリッド**: `.card` ×20件
